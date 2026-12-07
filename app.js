@@ -298,27 +298,45 @@
       });
   }
 
-  // ------------------------------------------------------------ 2. 개발/검토 배정
+  // ------------------------------------------------------------ 2. 개발/검토 현황
+  const LOCK_FIELDS = { dev: "개발", rev1: "1차 검토", rev2: "2차 검토" };
+  const isLocked = (p, f) => String(p["lock_" + f] || "") === "1";
   function renderAssign() {
+    const cell = (p, f) => {
+      const L = isLocked(p, f), v = p[f] == null ? "" : p[f];
+      return `<td class="num"><span class="cellbox"><input type="number" min="0" max="15" step="1" data-id="${p.id}" data-f="${f}" value="${esc(v)}" ${L ? 'disabled class="locked"' : ""} aria-label="${esc(p.name)} ${LOCK_FIELDS[f]} 세트 수">${L ? '<span class="fixed-tag">✓ 확정됨</span>' : `<button class="btn fix" data-id="${p.id}" data-f="${f}">확정</button>`}</span></td>`;
+    };
     const rows = state.people.map((p, i) => `
       <tr>
         <td><span class="name-chip"><i style="background:${PERSON_DOT[i % 6]}"></i>${esc(p.name)}</span></td>
         <td>${esc(p.school)}</td>
         <td>${esc(p.major)}</td>
-        <td class="num"><input type="number" min="0" max="15" step="1" data-id="${p.id}" data-f="dev" value="${esc(p.dev)}" aria-label="${esc(p.name)} 개발 세트 수"></td>
-        <td class="num"><input type="number" min="0" max="15" step="1" data-id="${p.id}" data-f="rev1" value="${esc(p.rev1)}" aria-label="${esc(p.name)} 1차 검토 세트 수"></td>
-        <td class="num"><input type="text" value="미정" disabled aria-label="2차 검토(미정)" style="width:72px;text-align:center"></td>
+        ${cell(p, "dev")}${cell(p, "rev1")}${cell(p, "rev2")}
       </tr>`).join("");
     const sum = (f) => state.people.reduce((a, p) => a + (Number(p[f]) || 0), 0);
     $("#asgTable").innerHTML = `
       <thead><tr><th>이름</th><th>소속</th><th>전공</th><th class="num">개발(세트)</th><th class="num">1차 검토(세트)</th><th class="num">2차 검토(세트)</th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td colspan="3">합계 (전체 15세트)</td><td class="num">${sum("dev")} / 15</td><td class="num">${sum("rev1")} / 15</td><td class="num na">미정</td></tr></tfoot>`;
-    $("#asgTable").querySelectorAll("input[data-f]").forEach((inp) => inp.addEventListener("change", () => {
+      <tfoot><tr><td colspan="3">합계 (전체 15세트)</td><td class="num">${sum("dev")} / 15</td><td class="num">${sum("rev1")} / 15</td><td class="num">${sum("rev2")} / 15</td></tr></tfoot>`;
+    const norm = (inp) => {
       let val = inp.value === "" ? "" : Math.max(0, Math.min(15, Math.round(Number(inp.value))));
       if (Number.isNaN(val)) val = "";
       inp.value = val;
-      send({ type: "person", id: inp.dataset.id, field: inp.dataset.f, value: val === "" ? "" : String(val) });
+      return val === "" ? "" : String(val);
+    };
+    const person = (id) => state.people.find((x) => x.id === id);
+    $("#asgTable").querySelectorAll("input[data-f]").forEach((inp) => inp.addEventListener("change", () => {
+      const p = person(inp.dataset.id);
+      if (p && isLocked(p, inp.dataset.f)) { toast("이미 확정되어 수정할 수 없습니다."); renderAssign(); return; }
+      send({ type: "person", id: inp.dataset.id, field: inp.dataset.f, value: norm(inp) });
+    }));
+    $("#asgTable").querySelectorAll("button.fix").forEach((btn) => btn.addEventListener("click", () => {
+      const p = person(btn.dataset.id), f = btn.dataset.f; if (!p) return;
+      const inp = btn.parentNode.querySelector("input"), val = norm(inp);
+      if (val === "") { toast("세트 수를 먼저 입력해 주세요."); return; }
+      if (!window.confirm(`${p.name} 선생님의 ${LOCK_FIELDS[f]}를 ${val}세트로 확정합니다.\n‘확정’ 버튼을 누르면 수정할 수 없습니다. 계속할까요?`)) return;
+      if (String(p[f] == null ? "" : p[f]) !== val) send({ type: "person", id: p.id, field: f, value: val });
+      send({ type: "person", id: p.id, field: "lock_" + f, value: "1" });
     }));
     renderMatch();
   }
@@ -386,27 +404,26 @@
     if (best) { todo.forEach((s, i) => { s.rev = best[i]; }); return { sets, ok: true }; }
     return { sets, ok: false, why: "조건에 맞는 매칭을 찾지 못했습니다. 위 표의 세트 수를 확인해 주세요." };
   }
+  // 2차 검토: 중학교 사회과 팀과 교차 검토(2026-12-07 팀장 확인). 개발자별로 한 사람이 그 개발자의 세트를 모두 맡는다.
+  const MATCH_REV2 = { p1: "지선애", p2: "이채윤", p3: "양현화", p4: "이의정", p5: "우지수", p6: "강정숙" };
   function renderMatch() {
     const el = $("#asgMatch"); if (!el) return;
     const m = makeMatch(MATCH_SEED);
     const nm = (id) => { const p = state.people.find((x) => x.id === id); return p ? p.name : ""; };
     const chip = (id) => `<span class="name-chip"><i style="background:${PERSON_DOT[personIndex(id) % 6]}"></i>${esc(nm(id))}</span>`;
-    const setName = (s) => `${esc(nm(s.dev))} ${s.k}세트${s.codes && s.codes.length ? ` <span class="code">[${s.codes.map(esc).join(", ")}]</span>` : ""}`;
+    const mid = (name) => name ? `<span class="name-chip mid"><i></i>${esc(name)}</span>` : `<span class="na">미정</span>`;
     let body;
-    if (!m.ok) body = `<p class="hint">${esc(m.why)}</p>`;
+    if (!m.sets.length) body = `<p class="hint">${esc(m.why)}</p>`;
     else {
-      const revCell = (s) => s.cross ? `<span class="na nowrap">중학교 윤리과 교차 검토</span>` : chip(s.rev);
-      const rows = m.sets.map((s) => `<tr${s.cross ? ' class="cross"' : ""}><td><span class="name-chip"><i style="background:${PERSON_DOT[personIndex(s.dev) % 6]}"></i>${setName(s)}</span></td><td>${revCell(s)}</td><td class="num na">미정</td></tr>`).join("");
-      const byRev = state.people.map((p) => {
-        if (MATCH_CROSS.includes(p.id)) return `<li>${chip(p.id)} <span class="sets na">중학교 윤리과와 교차 검토</span></li>`;
-        const mine = m.sets.filter((s) => !s.cross && s.rev === p.id);
-        return `<li>${chip(p.id)} <span class="sets">${mine.length ? mine.map(setName).join(", ") : "없음"}</span></li>`;
+      const rev1 = (s) => s.cross ? `<span class="na nowrap">중학교 윤리과 교차 검토</span>` : (m.ok && s.rev ? chip(s.rev) : `<span class="na">미정</span>`);
+      const rows = state.people.map((p) => {
+        const mine = m.sets.filter((s) => s.dev === p.id);
+        return mine.map((s, k) => `<tr class="${k === mine.length - 1 ? "grp-end" : ""}">${k === 0 ? `<td class="who" rowspan="${mine.length}">${chip(p.id)}</td>` : ""}<td><span class="setno">${s.k}세트</span>${s.codes && s.codes.length ? `<span class="code">[${s.codes.map(esc).join(", ")}]</span>` : ""}</td><td>${rev1(s)}</td><td>${mid(MATCH_REV2[p.id])}</td></tr>`).join("");
       }).join("");
-      body = `<div class="match-grid">
-        <div class="table-wrap"><table class="grid"><thead><tr><th>세트</th><th>1차 검토</th><th class="num">2차 검토</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <div class="match-side"><h4>검토자별 맡은 세트</h4><ul>${byRev}</ul></div></div>`;
+      body = `${m.ok ? "" : `<p class="hint">${esc(m.why)}</p>`}<div class="table-wrap"><table class="grid match2"><thead><tr><th>교사명</th><th>개발(세트)</th><th>1차 검토(세트)</th><th>2차 검토(세트)</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="hint">2차 검토는 중학교 사회과 팀과 교차 검토합니다(회색 표시).</p>`;
     }
-    el.innerHTML = `<div class="match-head"><h3>1차 검토 매칭</h3></div>${body}`;
+    el.innerHTML = `<div class="match-head"><h3>검토 매칭</h3></div>${body}`;
   }
 
   // ------------------------------------------------------------ 3. 성취기준 배분

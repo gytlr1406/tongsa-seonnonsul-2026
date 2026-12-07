@@ -123,3 +123,23 @@ table.grid{width:100%;border-collapse:collapse;font-size:14px}
 .match .code{color:#6b7280;font-weight:400;font-size:12px}
 .match tr.cross td{background:#fafbfd}
 .match .nowrap{white-space:nowrap}
+
+/* 개발/검토 현황: 주황 메뉴, 확정 잠금, 검토 매칭 표 (2026-12-07) */
+.tabs button.hot{color:#c2410c}
+.tabs button.hot.on{color:#c2410c;border-bottom-color:#c2410c}
+.lock-note{display:flex;align-items:center;gap:10px;margin:12px 0;padding:11px 14px;border:1.5px solid #f0a35e;border-left:6px solid #c2410c;background:#fff4e8;border-radius:8px;color:#8a2c0a;font-weight:700;font-size:15px}
+.lock-note b{color:#b42318}
+.lock-note .ico{font-size:18px}
+.cellbox{display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.grid .cellbox input[type=number]{width:60px}
+.btn.fix{padding:4px 9px;font-size:12.5px;border-color:#c2410c;color:#c2410c;background:#fff;white-space:nowrap}
+.btn.fix:hover{background:#c2410c;color:#fff}
+.fixed-tag{display:inline-block;padding:3px 8px;border-radius:99px;background:#e8f3ea;color:#1c6b33;font-size:12px;font-weight:700;white-space:nowrap}
+.grid .cellbox input.locked{background:#f3f4f6;color:#374151;font-weight:700}
+.match .table-wrap{margin-top:10px}
+.match2 td.who{vertical-align:middle;border-right:1px solid var(--line);background:#fcfdff}
+.match2 .setno{font-weight:700}
+.match2 .code{color:#9ca3af;font-size:12px;margin-left:6px;font-weight:400}
+.match2 tr.grp-end td{border-bottom:2px solid #d5dbe6}
+.match2 tr:last-child td{border-bottom:0}
+.match2 .mid i{background:#9ca3af}
